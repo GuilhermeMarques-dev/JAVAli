@@ -1,4 +1,5 @@
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -46,7 +47,7 @@ public class Bilhete {
             return 0.0;
         }
         if (voos.size() == 1) {
-            return voos.get(0).getPrecoBase();
+            return voos.get(0).getPrecoBase() * this.getDesconto();
         }
 
         double maior = 0;
@@ -66,7 +67,22 @@ public class Bilhete {
         }
 
         double restantes = soma - maior - segundo;
-        return maior * 0.60 + segundo * 0.40 + restantes * 0.10;
+        return maior * 0.60 + segundo * 0.40 + restantes * 0.10 * this.getDesconto();
+    }
+
+    public double getDesconto(){
+        double desconto = 1;
+        long dias = ChronoUnit.DAYS.between(LocalDate.now(), this.voos.get(0).getData());
+
+        if(dias >= 120){
+            System.out.println("8%");
+            return 0.92;
+        } else if(dias >= 90){
+            System.out.println("5%");
+            return 0.95;
+        }else{
+            return desconto;
+        }
     }
 
     public ECidade getOrigem(){
