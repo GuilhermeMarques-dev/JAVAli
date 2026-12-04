@@ -1,5 +1,6 @@
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 public class Bilhete {
@@ -90,6 +91,10 @@ public class Bilhete {
 
     public Cliente getCliente() {
         return cliente;
+    }
+
+    public List<Voo> getVoos() {
+        return Collections.unmodifiableList(voos);
     }
 
 }
