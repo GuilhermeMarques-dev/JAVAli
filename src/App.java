@@ -53,29 +53,29 @@ public class App {
     */
 
     public static void procurarVoo(Scanner sc, List<Rota> rotas, List<Voo> voos) {
-        IO.println("\n=== PROCURAR VOOS ===");
+        System.out.println("\n=== PROCURAR VOOS ===");
 
         if (voos == null || voos.isEmpty()) {
-            IO.println("Nenhum voo cadastrado no sistema.");
+            System.out.println("Nenhum voo cadastrado no sistema.");
             return;
         }
         if (rotas == null || rotas.isEmpty()) {
-            IO.println("Nenhuma rota disponível.");
+            System.out.println("Nenhuma rota disponível.");
             return;
         }
 
-        IO.println("Rotas:");
+        System.out.println("Rotas:");
         for (int i = 0; i < rotas.size(); i++) {
             Rota r = rotas.get(i);
-            IO.println((i + 1) + " - " + r.getOrigem().getNomeCidade()
+            System.out.println((i + 1) + " - " + r.getOrigem().getNomeCidade()
                     + " -> " + r.getDestino().getNomeCidade()
                     + " (Código: " + r.gerarCodigo() + ")");
         }
 
-        IO.print("Escolha o número da rota: ");
+        System.out.print("Escolha o número da rota: ");
         int indiceRota = Integer.parseInt(sc.nextLine()) - 1;
         if (indiceRota < 0 || indiceRota >= rotas.size()) {
-            IO.println("Rota inválida!");
+            System.out.println("Rota inválida!");
             return;
         }
         Rota rotaFiltro = rotas.get(indiceRota);
@@ -86,7 +86,7 @@ public class App {
             if (rotaVoo.getOrigem() == rotaFiltro.getOrigem()
                     && rotaVoo.getDestino() == rotaFiltro.getDestino()) {
                 encontrou = true;
-                IO.println("Código: " + v.getCodigo()
+                System.out.println("Código: " + v.getCodigo()
                         + " | Data: " + v.getData()
                         + " | Preço: R$ " + String.format("%.2f", v.getPrecoBase())
                         + " | Vagas: " + v.getVagasDisponiveis());
@@ -94,11 +94,11 @@ public class App {
         }
 
         if (!encontrou) {
-            IO.println("Nenhum voo encontrado para esta rota.");
+            System.out.println("Nenhum voo encontrado para esta rota.");
         }
     }
 
-    public static void main() {
+    public static void main(String[] args) {
         Scanner sc = new Scanner(System.in);
         List<Rota> rotas = gerarRotas();
         List<Voo> voos = new ArrayList<>();
@@ -107,13 +107,18 @@ public class App {
         int opcao;
         do {
             opcao = mostrarMenu(sc);
-            switch (opcao) {
-                case 1 -> cadastrarCliente(sc, clientes);
-                case 2 -> cadastrarVoo(sc, rotas, voos);
-                case 3 -> procurarVoo(sc, rotas, voos);
-                case 4 -> comprarBilhete(sc, clientes, voos);
-                case 0 -> IO.println("Encerrando o sistema. Até logo!");
-                default -> IO.println("Opção inválida. Tente novamente.");
+            try {
+                switch (opcao) {
+                    case 1 -> cadastrarCliente(sc, clientes);
+                    case 2 -> cadastrarVoo(sc, rotas, voos);
+                    case 3 -> procurarVoo(sc, rotas, voos);
+                    case 4 -> comprarBilhete(sc, clientes, voos);
+                    case 5, 6, 7 -> System.out.println("Relatório ainda não implementado.");
+                    case 0 -> System.out.println("Encerrando o sistema. Até logo!");
+                    default -> System.out.println("Opção inválida. Tente novamente.");
+                }
+            } catch (NumberFormatException e) {
+                System.out.println("Entrada inválida: digite apenas números onde for pedido um número.");
             }
         } while (opcao != 0);
 
@@ -156,15 +161,13 @@ public class App {
 
         Bilhete novo = new Bilhete(cliente);
 
-        for(Voo voo : voos){
+        for (Voo voo : voos) {
             novo.adicionarVoo(voo);
         }
 
         return novo;
 
     }
-
-
 
     /*
     Aluno 4)
@@ -309,4 +312,5 @@ public class App {
         System.out.println("Cliente: " + cliente.getNome() + " " + cliente.getSobrenome());
         System.out.println("Valor final do bilhete: R$ " + String.format("%.2f", bilhete.calcularValor()));
     }
+    
 }
