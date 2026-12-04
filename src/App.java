@@ -170,7 +170,36 @@ public class App {
     Aluno 4)
     - Cadastrar voos
     - Comprar bilhete
+    - Procurar voos compatíveis a partir da segunda iteração da criação do bilhete
     */
+    public static List<Voo> procurarVoosCompativeis(List<Voo> voos, ECidade cidadeAtual, LocalDate dataAtual) {
+        List<Voo> compativeis = new ArrayList<>();
+
+        for (Voo v : voos) {
+            boolean mesmaOrigem = v.getRota().getOrigem().equals(cidadeAtual);
+            boolean mesmoDia = v.getData().equals(dataAtual)
+                    || v.getData().equals(dataAtual.plusDays(1));
+
+            if (mesmaOrigem && mesmoDia && v.temVaga()) {
+                compativeis.add(v);
+            }
+        }
+
+        return compativeis;
+    }
+
+    private static void exibirListaVoos(List<Voo> listaVoos) {
+        for (int i = 0; i < listaVoos.size(); i++) {
+            Voo v = listaVoos.get(i);
+            System.out.println((i + 1) + " - Código: " + v.getCodigo()
+                    + " | " + v.getRota().getOrigem().getNomeCidade()
+                    + " -> " + v.getRota().getDestino().getNomeCidade()
+                    + " | Data: " + v.getData()
+                    + " | Preço: R$ " + String.format("%.2f", v.getPrecoBase())
+                    + " | Vagas: " + v.getVagasDisponiveis());
+        }
+    }
+
     public static Voo cadastrarVoo(Scanner sc, List<Rota> rotas, List<Voo> voos) {
         if (rotas == null || rotas.isEmpty()) {
             System.out.println("Nenhuma rota cadastrada para criar um voo.");
@@ -244,19 +273,40 @@ public class App {
         }
 
         Bilhete bilhete = new Bilhete(clienteEscolhido);
+        Voo ultimoVoo = null;
         boolean adicionandoVoos = true;
 
         while (adicionandoVoos) {
-            System.out.println("\nVoos disponíveis:");
-            for (int i = 0; i < voos.size(); i++) {
-                Voo v = voos.get(i);
-                System.out.println((i + 1) + " - Código: " + v.getCodigo()
-                        + " | " + v.getRota().getOrigem().getNomeCidade()
-                        + " -> " + v.getRota().getDestino().getNomeCidade()
-                        + " | Data: " + v.getData()
-                        + " | Preço: R$ " + String.format("%.2f", v.getPrecoBase())
-                        + " | Vagas: " + v.getVagasDisponiveis());
+            List<Voo> voosExibidos = new ArrayList<>();
+
+            if (ultimoVoo == null) {
+                for (Voo v : voos) {
+                    if (v != null && v.temVaga()) {
+                        voosExibidos.add(v);
+                    }
+                }
+                if (voosExibidos.isEmpty()) {
+                    System.out.println("Nenhum voo com vagas disponíveis.");
+                    break;
+                }
+                System.out.println("\nVoos disponíveis:");
+            } else {
+                ECidade cidadeAtual = ultimoVoo.getRota().getDestino();
+                LocalDate dataAtual = ultimoVoo.getData();
+                voosExibidos = procurarVoosCompativeis(voos, cidadeAtual, dataAtual);
+
+                if (voosExibidos.isEmpty()) {
+                    System.out.println("\nNenhum voo compatível disponível saindo de "
+                            + cidadeAtual.getNomeCidade()
+                            + " para as datas " + dataAtual + " ou " + dataAtual.plusDays(1) + ".");
+                    break;
+                }
+
+                System.out.println("\nVoos compatíveis saindo de " + cidadeAtual.getNomeCidade()
+                        + " (" + dataAtual + " ou " + dataAtual.plusDays(1) + "):");
             }
+
+            exibirListaVoos(voosExibidos);
 
             System.out.print("Escolha o número do voo para adicionar ao bilhete (ou 0 para finalizar): ");
             int opcaoVoo = Integer.parseInt(sc.nextLine());
@@ -266,12 +316,12 @@ public class App {
             }
 
             int indiceVoo = opcaoVoo - 1;
-            if (indiceVoo < 0 || indiceVoo >= voos.size()) {
+            if (indiceVoo < 0 || indiceVoo >= voosExibidos.size()) {
                 System.out.println("Opção de voo inválida!");
                 continue;
             }
 
-            Voo vooEscolhido = voos.get(indiceVoo);
+            Voo vooEscolhido = voosExibidos.get(indiceVoo);
             if (!vooEscolhido.temVaga()) {
                 System.out.println("Este voo não possui vagas disponíveis!");
                 continue;
@@ -279,6 +329,7 @@ public class App {
 
             if (bilhete.adicionarVoo(vooEscolhido)) {
                 vooEscolhido.reservarAssento();
+                ultimoVoo = vooEscolhido;
                 System.out.println("Voo adicionado ao bilhete com sucesso!");
             } else {
                 System.out.println("Não foi possível adicionar este voo (verifique conexão de origem/destino e datas).");
