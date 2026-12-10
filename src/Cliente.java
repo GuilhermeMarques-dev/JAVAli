@@ -55,20 +55,20 @@ public class Cliente {
     public Double totalGasto() {
         double total = 0;
 
-        for (Bilhete b: bilhetes ) {
+        for (Bilhete b : bilhetes) {
             total += b.calcularValor();
         }
 
         return total;
     }
 
-    @Override 
+    @Override
     public String toString() {
-        return "Cliente [" + 
-        "ID: " + id_registro + 
-        ", Nome: " + nome + 
-        ", Sobrenome: " + sobrenome +
-        ", Total Gasto: R$ " + String.format("%.2f", totalGasto()) +
-        "]"; 
+        return "Cliente [" +
+                "ID: " + id_registro +
+                ", Nome: " + nome +
+                ", Sobrenome: " + sobrenome +
+                ", Total Gasto: R$ " + String.format("%.2f", totalGasto()) +
+                "]";
     }
 }
