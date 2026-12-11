@@ -38,11 +38,10 @@ public class App {
         IO.println("6 - Relatório: bilhetes vendidos por origem");
         IO.println("7 - Relatório: total arrecadado e comissão");
         IO.println("8 - Alterar perfil de cliente");
-        IO.println("9 - Gerar dados simulados (voos e bilhetes)");
-        IO.println("10 - Relatório: top 5 clientes com maior gasto");
-        IO.println("11 - Relatório: valor total de bilhetes por cidade de origem");
-        IO.println("12 - Relatório: bilhetes chegando em uma cidade e data");
-        IO.println("13 - Relatório: comparar valor vendido entre duas datas");
+        IO.println("9 - Relatório: top 5 clientes com maior gasto");
+        IO.println("10 - Relatório: valor total de bilhetes por cidade de origem");
+        IO.println("11 - Relatório: bilhetes chegando em uma cidade e data");
+        IO.println("12 - Relatório: comparar valor vendido entre duas datas");
         IO.println("0 - Sair");
         IO.print("Escolha uma opção: ");
     }
@@ -156,12 +155,11 @@ public class App {
                 case 6 -> relatorioBilhetesPorOrigem(clientes);
                 case 7 -> relatorioTotalArrecadado(clientes);
                 case 8 -> alterarPerfilCliente(sc, clientes);
-                case 9 -> integrarGeradores(rotas, voos, clientes);
-                case 10 -> relatorioTop5Clientes(clientes);
-                case 11 -> relatorioValorPorOrigem(sc, clientes);
-                case 12 -> relatorioBilhetesChegando(sc, clientes);
-                case 13 -> relatorioCompararDatas(sc, clientes);
-                case 0 -> IO.println("Encerrando o sistema. Até logo!");
+                case 9 -> relatorioTop5Clientes(clientes);
+                case 10 -> relatorioValorPorOrigem(sc, clientes);
+                case 11 -> relatorioBilhetesChegando(sc, clientes);
+                case 12 -> relatorioCompararDatas(sc, clientes);
+                case 0 -> { }
                 default -> IO.println("Opção inválida. Tente novamente.");
             }
         } catch (NumberFormatException e) {
@@ -610,6 +608,10 @@ public class App {
         if (temDesconto(bilhete)) {
             IO.println("Desconto de " + percentualDesconto(bilhete) + "% aplicado pela compra antecipada.");
         }
+        if (temDescontoPerfil(bilhete)) {
+            IO.println("Desconto de " + percentualDescontoPerfil(bilhete) + "% aplicado pelo perfil "
+                    + formatarNomePerfil(cliente.getPerfil()) + ".");
+        }
         IO.println("Valor final do bilhete: R$ " + formatarValor(bilhete.calcularValor()));
     }
 
@@ -619,6 +621,19 @@ public class App {
 
     private static long percentualDesconto(Bilhete bilhete) {
         return Math.round((1 - bilhete.getDesconto()) * 100);
+    }
+
+    private static boolean temDescontoPerfil(Bilhete bilhete) {
+        return descontoPerfil(bilhete) > 0;
+    }
+
+    private static long percentualDescontoPerfil(Bilhete bilhete) {
+        return Math.round(descontoPerfil(bilhete) * 100);
+    }
+
+    private static double descontoPerfil(Bilhete bilhete) {
+        Cliente cliente = bilhete.getCliente();
+        return cliente.getPerfil().calcularDesconto(cliente, bilhete);
     }
 
     /*
@@ -673,7 +688,13 @@ public class App {
                 + " | " + b.getVoos().size() + " voo(s)"
                 + " | Data: " + formatarData(b.getVoos().get(0).getData())
                 + " | R$ " + formatarValor(b.calcularValor());
-        return temDesconto(b) ? linha + " (desconto de " + percentualDesconto(b) + "%)" : linha;
+        if (temDesconto(b)) {
+            linha += " (desconto de " + percentualDesconto(b) + "%)";
+        }
+        if (temDescontoPerfil(b)) {
+            linha += " (desconto de perfil de " + percentualDescontoPerfil(b) + "%)";
+        }
+        return linha;
     }
 
     public static void relatorioBilhetesPorOrigem(List<Cliente> clientes) {
