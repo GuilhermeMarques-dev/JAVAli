@@ -57,4 +57,23 @@ public class BilheteTest {
 
         assertEquals(920.0, bilhete.calcularValor(), 0.001);
     }
+
+    @Test
+    void quintoBilheteDoClienteRegularTem13PorCentoDeDesconto() {
+        for (int i = 0; i < 4; i++) {
+            cliente.comprarBilhete(new Bilhete(cliente));
+        }
+
+        Bilhete quinto = new Bilhete(cliente);
+        quinto.adicionarVoo(voo(ECidade.BH, ECidade.RECIFE, 10, 1000));
+        cliente.comprarBilhete(quinto);
+
+        assertEquals(870.0, quinto.calcularValor(), 0.001);
+    }
+
+    @Test
+    void funcionarioTem90PorCentoDeDesconto() {
+        Bilhete bilhete = new Bilhete(cliente);
+        assertEquals(0.90, new Funcionario().calcularDesconto(cliente, bilhete), 0.001);
+    }
 }
