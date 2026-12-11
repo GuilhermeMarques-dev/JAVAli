@@ -47,8 +47,21 @@ public class Bilhete {
         if (voos.isEmpty()) {
             return 0.0;
         }
+
+        double valor = calcularPrecoBase();
+        valor = valor * getDesconto(); 
+
+        IPerfil perfil = cliente.getPerfil();
+        if (perfil != null) {
+            valor = valor * (1 - perfil.calcularDesconto(cliente, this));
+        }
+        return valor;
+    }
+
+    // Regra 60% / 40% / 10%, ainda sem nenhum desconto
+    private double calcularPrecoBase() {
         if (voos.size() == 1) {
-            return voos.get(0).getPrecoBase() * this.getDesconto();
+            return voos.get(0).getPrecoBase();
         }
 
         double maior = 0;
@@ -68,22 +81,22 @@ public class Bilhete {
         }
 
         double restantes = soma - maior - segundo;
-        return maior * 0.60 + segundo * 0.40 + restantes * 0.10 * this.getDesconto();
+        return maior * 0.60 + segundo * 0.40 + restantes * 0.10;
     }
 
     public double getDesconto(){
-        double desconto = 1;
+        if (voos.isEmpty()) {
+            return 1;
+        }
+
         long dias = ChronoUnit.DAYS.between(LocalDate.now(), this.voos.get(0).getData());
 
         if(dias >= 120){
-            System.out.println("8%");
             return 0.92;
         } else if(dias >= 90){
-            System.out.println("5%");
             return 0.95;
-        }else{
-            return desconto;
         }
+        return 1;
     }
 
     public ECidade getOrigem(){
