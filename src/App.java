@@ -4,6 +4,7 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Scanner;
 import java.util.stream.Collectors;
@@ -12,6 +13,7 @@ import java.util.stream.IntStream;
 public class App {
 
     private static final DateTimeFormatter FORMATADOR_DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final Locale LOCALE_BR = Locale.of("pt", "BR");
 
     /*
     Aluno 1)
@@ -25,16 +27,16 @@ public class App {
     }
 
     private static void exibirOpcoesMenu() {
-        System.out.println("\n=========== Menu - Agência de Viagens ===========");
-        System.out.println("1 - Cadastrar cliente");
-        System.out.println("2 - Cadastrar voo");
-        System.out.println("3 - Procurar voos");
-        System.out.println("4 - Comprar bilhete");
-        System.out.println("5 - Relatório: dados de um cliente");
-        System.out.println("6 - Relatório: bilhetes vendidos por origem");
-        System.out.println("7 - Relatório: total arrecadado e comissão");
-        System.out.println("0 - Sair");
-        System.out.print("Escolha uma opção: ");
+        IO.println("\n=========== XAVi Viagens ===========");
+        IO.println("1 - Cadastrar cliente");
+        IO.println("2 - Cadastrar voo");
+        IO.println("3 - Procurar voos");
+        IO.println("4 - Comprar bilhete");
+        IO.println("5 - Relatório: dados de um cliente");
+        IO.println("6 - Relatório: bilhetes vendidos por origem");
+        IO.println("7 - Relatório: total arrecadado e comissão");
+        IO.println("0 - Sair");
+        IO.print("Escolha uma opção: ");
     }
 
     private static int lerOpcaoInteira(Scanner sc) {
@@ -65,14 +67,14 @@ public class App {
     */
 
     public static void procurarVoo(Scanner sc, List<Rota> rotas, List<Voo> voos) {
-        System.out.println("\n=== PROCURAR VOOS ===");
+        IO.println("\n=== PROCURAR VOOS ===");
 
         if (voos == null || voos.isEmpty()) {
-            System.out.println("Nenhum voo cadastrado no sistema.");
+            IO.println("Nenhum voo cadastrado no sistema.");
             return;
         }
         if (rotas == null || rotas.isEmpty()) {
-            System.out.println("Nenhuma rota disponível.");
+            IO.println("Nenhuma rota disponível.");
             return;
         }
 
@@ -99,26 +101,27 @@ public class App {
 
     private static void exibirVoosEncontrados(List<Voo> voosEncontrados) {
         if (voosEncontrados.isEmpty()) {
-            System.out.println("Nenhum voo encontrado para esta rota.");
+            IO.println("Nenhum voo encontrado para esta rota.");
             return;
         }
         voosEncontrados.stream()
                 .map(App::formatarResumoVoo)
-                .forEach(System.out::println);
+                .forEach(IO::println);
     }
 
     private static String formatarResumoVoo(Voo v) {
         return "Código: " + v.getCodigo()
                 + " | Data: " + formatarData(v.getData())
-                + " | Preço: R$ " + String.format("%.2f", v.getPrecoBase())
+                + " | Preço: R$ " + formatarValor(v.getPrecoBase())
                 + " | Vagas: " + v.getVagasDisponiveis();
     }
 
-    public static void main(String[] args) {
+    void main() {
         try (Scanner sc = new Scanner(System.in)) {
             List<Rota> rotas = gerarRotas();
-            List<Voo> voos = new ArrayList<>();
+            List<Voo> voos = new GeradorVoos().gerar(rotas, LocalDate.now());
             List<Cliente> clientes = new ArrayList<>();
+            new GeradorBilhetes().gerar(voos).forEach(b -> clientes.add(b.getCliente()));
 
             executarLoopPrincipal(sc, rotas, voos, clientes);
         }
@@ -141,12 +144,14 @@ public class App {
                 case 2 -> cadastrarVoo(sc, rotas, voos);
                 case 3 -> procurarVoo(sc, rotas, voos);
                 case 4 -> comprarBilhete(sc, clientes, voos);
-                case 5, 6, 7 -> System.out.println("Relatório ainda não implementado.");
-                case 0 -> System.out.println("Encerrando o sistema. Até logo!");
-                default -> System.out.println("Opção inválida. Tente novamente.");
+                case 5 -> relatorioCliente(sc, clientes);
+                case 6 -> relatorioBilhetesPorOrigem(clientes);
+                case 7 -> relatorioTotalArrecadado(clientes);
+                case 0 -> IO.println("Encerrando o sistema. Até logo!");
+                default -> IO.println("Opção inválida. Tente novamente.");
             }
         } catch (NumberFormatException e) {
-            System.out.println("Entrada inválida: digite apenas números onde for pedido um número.");
+            IO.println("Entrada inválida: digite apenas números onde for pedido um número.");
         }
     }
 
@@ -163,12 +168,12 @@ public class App {
 
         Cliente novo = new Cliente(nome, sobrenome);
         clientes.add(novo);
-        System.out.println("Cliente cadastrado. ID de registro: " + novo.getId_registro());
+        IO.println("Cliente cadastrado. ID de registro: " + novo.getId_registro());
     }
 
     private static String lerApenasTexto(Scanner sc, String rotulo) {
         while (true) {
-            System.out.print(rotulo);
+            IO.print(rotulo);
             String texto = sc.nextLine().trim();
             if (validarTextoApenasLetras(texto)) {
                 return texto;
@@ -178,11 +183,11 @@ public class App {
 
     private static boolean validarTextoApenasLetras(String texto) {
         if (texto.isEmpty()) {
-            System.out.println("Valor obrigatório.");
+            IO.println("Valor obrigatório.");
             return false;
         }
         if (!texto.matches("[\\p{L} ]+")) {
-            System.out.println("Use apenas letras (sem números ou símbolos).");
+            IO.println("Use apenas letras (sem números ou símbolos).");
             return false;
         }
         return true;
@@ -222,19 +227,13 @@ public class App {
         return mesmaOrigem && dataCompativel && voo.temVaga();
     }
 
-    private static List<Voo> filtrarVoosDisponiveis(List<Voo> voos) {
-        return voos.stream()
-                .filter(v -> v != null && v.temVaga())
-                .collect(Collectors.toList());
-    }
-
     public static Voo cadastrarVoo(Scanner sc, List<Rota> rotas, List<Voo> voos) {
         if (rotas == null || rotas.isEmpty()) {
-            System.out.println("Nenhuma rota cadastrada para criar um voo.");
+            IO.println("Nenhuma rota cadastrada para criar um voo.");
             return null;
         }
 
-        System.out.println("\n=== CADASTRAR VOO ===");
+        IO.println("\n=== CADASTRAR VOO ===");
         Rota rotaEscolhida = selecionarRota(sc, rotas);
         if (rotaEscolhida == null) {
             return null;
@@ -246,54 +245,86 @@ public class App {
         Voo novoVoo = new Voo(rotaEscolhida, dataVoo, precoBase);
         voos.add(novoVoo);
 
-        System.out.println("Voo cadastrado com sucesso! Código: " + novoVoo.getCodigo());
+        IO.println("Voo cadastrado com sucesso! Código: " + novoVoo.getCodigo());
         return novoVoo;
     }
 
     private static LocalDate lerDataVoo(Scanner sc) {
         while (true) {
-            System.out.print("Digite a data do voo (dd/MM/yyyy): ");
+            IO.print("Digite a data do voo (dd/MM/yyyy): ");
             String dataStr = sc.nextLine().trim();
             try {
                 return LocalDate.parse(dataStr, FORMATADOR_DATA);
             } catch (DateTimeParseException e) {
-                System.out.println("Formato de data inválido! Use dd/MM/yyyy.");
+                IO.println("Formato de data inválido! Use dd/MM/yyyy.");
             }
         }
     }
 
     private static double lerPrecoBase(Scanner sc) {
-        System.out.print("Digite o preço base do voo: R$ ");
+        IO.print("Digite o preço base do voo: R$ ");
         return Double.parseDouble(sc.nextLine().trim().replace(",", "."));
     }
 
     public static void comprarBilhete(Scanner sc, List<Cliente> clientes, List<Voo> voos) {
         if (clientes == null || clientes.isEmpty()) {
-            System.out.println("Nenhum cliente cadastrado.");
+            IO.println("Nenhum cliente cadastrado.");
             return;
         }
         if (voos == null || voos.isEmpty()) {
-            System.out.println("Nenhum voo disponível.");
+            IO.println("Nenhum voo disponível.");
             return;
         }
 
-        System.out.println("\n=== COMPRAR BILHETE ===");
-        System.out.print("Informe o ID de registro do cliente: ");
+        IO.println("\n=== COMPRAR BILHETE ===");
+        IO.print("Informe o ID de registro do cliente: ");
         int idCliente = Integer.parseInt(sc.nextLine().trim());
 
         Cliente clienteEscolhido = buscarClientePorId(clientes, idCliente).orElse(null);
         if (clienteEscolhido == null) {
-            System.out.println("Cliente não encontrado!");
+            IO.println("Cliente não encontrado!");
+            return;
+        }
+
+        ECidade[] cidades = ECidade.values();
+        IO.println("\nCidades:");
+        IntStream.range(0, cidades.length)
+                .mapToObj(i -> (i + 1) + " - " + cidades[i].getNomeCidade())
+                .forEach(IO::println);
+
+        IO.print("Escolha a cidade de origem: ");
+        int indiceOrigem = Integer.parseInt(sc.nextLine().trim()) - 1;
+        IO.print("Escolha a cidade de destino: ");
+        int indiceDestino = Integer.parseInt(sc.nextLine().trim()) - 1;
+
+        if (indiceOrigem < 0 || indiceOrigem >= cidades.length
+                || indiceDestino < 0 || indiceDestino >= cidades.length
+                || indiceOrigem == indiceDestino) {
+            IO.println("Origem ou destino inválido!");
+            return;
+        }
+
+        ECidade origem = cidades[indiceOrigem];
+        ECidade destino = cidades[indiceDestino];
+        List<Voo> voosDoTrecho = voos.stream()
+                .filter(v -> v != null && v.temVaga()
+                        && v.getRota().getOrigem() == origem
+                        && v.getRota().getDestino() == destino)
+                .collect(Collectors.toList());
+
+        if (voosDoTrecho.isEmpty()) {
+            IO.println("Nenhum voo com vagas disponíveis para "
+                    + origem.getNomeCidade() + " -> " + destino.getNomeCidade() + ".");
             return;
         }
 
         Bilhete bilhete = new Bilhete(clienteEscolhido);
-        adicionarVoosAoBilhete(sc, bilhete, voos);
+        adicionarVoosAoBilhete(sc, bilhete, voos, voosDoTrecho);
 
         if (bilhete.getOrigem() != null) {
             comprarBilhete(clienteEscolhido, bilhete);
         } else {
-            System.out.println("Nenhum voo foi adicionado. Compra cancelada.");
+            IO.println("Nenhum voo foi adicionado. Compra cancelada.");
         }
     }
 
@@ -303,18 +334,18 @@ public class App {
                 .findFirst();
     }
 
-    private static void adicionarVoosAoBilhete(Scanner sc, Bilhete bilhete, List<Voo> voos) {
+    private static void adicionarVoosAoBilhete(Scanner sc, Bilhete bilhete, List<Voo> voos, List<Voo> voosDoTrecho) {
         Voo ultimoVoo = null;
 
         while (true) {
-            List<Voo> voosExibidos = obterVoosParaExibicao(voos, ultimoVoo);
+            List<Voo> voosExibidos = obterVoosParaExibicao(voos, voosDoTrecho, ultimoVoo);
             if (voosExibidos.isEmpty()) {
                 break;
             }
 
             exibirListaVoos(voosExibidos);
 
-            System.out.print("Escolha o número do voo para adicionar ao bilhete (ou 0 para finalizar): ");
+            IO.print("Escolha o número do voo para adicionar ao bilhete (ou 0 para finalizar): ");
             int opcaoVoo = Integer.parseInt(sc.nextLine().trim());
 
             if (opcaoVoo == 0) {
@@ -336,15 +367,10 @@ public class App {
         }
     }
 
-    private static List<Voo> obterVoosParaExibicao(List<Voo> voos, Voo ultimoVoo) {
+    private static List<Voo> obterVoosParaExibicao(List<Voo> voos, List<Voo> voosDoTrecho, Voo ultimoVoo) {
         if (ultimoVoo == null) {
-            List<Voo> disponiveis = filtrarVoosDisponiveis(voos);
-            if (disponiveis.isEmpty()) {
-                System.out.println("Nenhum voo com vagas disponíveis.");
-            } else {
-                System.out.println("\nVoos disponíveis:");
-            }
-            return disponiveis;
+            IO.println("\nVoos disponíveis:");
+            return voosDoTrecho;
         }
 
         ECidade cidadeAtual = ultimoVoo.getRota().getDestino();
@@ -352,12 +378,12 @@ public class App {
         List<Voo> compativeis = procurarVoosCompativeis(voos, cidadeAtual, dataAtual);
 
         if (compativeis.isEmpty()) {
-            System.out.println("\nNenhum voo compatível disponível saindo de "
+            IO.println("\nNenhum voo compatível disponível saindo de "
                     + cidadeAtual.getNomeCidade()
                     + " para as datas " + formatarData(dataAtual)
                     + " ou " + formatarData(dataAtual.plusDays(1)) + ".");
         } else {
-            System.out.println("\nVoos compatíveis saindo de " + cidadeAtual.getNomeCidade()
+            IO.println("\nVoos compatíveis saindo de " + cidadeAtual.getNomeCidade()
                     + " (" + formatarData(dataAtual)
                     + " ou " + formatarData(dataAtual.plusDays(1)) + "):");
         }
@@ -367,13 +393,13 @@ public class App {
     private static Voo obterVooPorOpcao(List<Voo> voosExibidos, int opcaoVoo) {
         int indiceVoo = opcaoVoo - 1;
         if (indiceVoo < 0 || indiceVoo >= voosExibidos.size()) {
-            System.out.println("Opção de voo inválida!");
+            IO.println("Opção de voo inválida!");
             return null;
         }
 
         Voo vooEscolhido = voosExibidos.get(indiceVoo);
         if (!vooEscolhido.temVaga()) {
-            System.out.println("Este voo não possui vagas disponíveis!");
+            IO.println("Este voo não possui vagas disponíveis!");
             return null;
         }
 
@@ -383,21 +409,21 @@ public class App {
     private static boolean tentarAdicionarVoo(Bilhete bilhete, Voo vooEscolhido) {
         if (bilhete.adicionarVoo(vooEscolhido)) {
             vooEscolhido.reservarAssento();
-            System.out.println("Voo adicionado ao bilhete com sucesso!");
+            IO.println("Voo adicionado ao bilhete com sucesso!");
             return true;
         }
-        System.out.println("Não foi possível adicionar este voo (verifique conexão de origem/destino e datas).");
+        IO.println("Não foi possível adicionar este voo (verifique conexão de origem/destino e datas).");
         return false;
     }
 
     private static boolean desejaAdicionarConexao(Scanner sc) {
-        System.out.print("Deseja adicionar outro voo (conexão) a este bilhete? (S/N): ");
+        IO.print("Deseja adicionar outro voo (conexão) a este bilhete? (S/N): ");
         return sc.nextLine().trim().equalsIgnoreCase("S");
     }
 
     public static void comprarBilhete(Cliente cliente, Bilhete bilhete) {
         if (cliente == null || bilhete == null) {
-            System.out.println("Cliente ou bilhete inválido.");
+            IO.println("Cliente ou bilhete inválido.");
             return;
         }
         cliente.comprarBilhete(bilhete);
@@ -405,20 +431,151 @@ public class App {
     }
 
     private static void exibirResumoCompra(Cliente cliente, Bilhete bilhete) {
-        System.out.println("\nCompra concluída com sucesso!");
-        System.out.println("Bilhete nº: " + bilhete.getNumero());
-        System.out.println("Cliente: " + cliente.getNome() + " " + cliente.getSobrenome());
-        System.out.println("Valor final do bilhete: R$ " + String.format("%.2f", bilhete.calcularValor()));
+        IO.println("\nCompra concluída com sucesso!");
+        IO.println("Bilhete nº: " + bilhete.getNumero());
+        IO.println("Cliente: " + cliente.getNome() + " " + cliente.getSobrenome());
+        if (temDesconto(bilhete)) {
+            IO.println("Desconto de " + percentualDesconto(bilhete) + "% aplicado pela compra antecipada.");
+        }
+        IO.println("Valor final do bilhete: R$ " + formatarValor(bilhete.calcularValor()));
     }
-    
+
+    private static boolean temDesconto(Bilhete bilhete) {
+        return bilhete.getDesconto() < 1;
+    }
+
+    private static long percentualDesconto(Bilhete bilhete) {
+        return Math.round((1 - bilhete.getDesconto()) * 100);
+    }
+
+    /*
+    Relatórios
+    - Dados de um cliente
+    - Bilhetes vendidos por origem
+    - Total arrecadado e comissão
+    */
+
+    private static final double PERCENTUAL_COMISSAO = 0.06;
+
+    public static void relatorioCliente(Scanner sc, List<Cliente> clientes) {
+        IO.println("\n=== RELATÓRIO: DADOS DO CLIENTE ===");
+        if (clientes == null || clientes.isEmpty()) {
+            IO.println("Nenhum cliente cadastrado.");
+            return;
+        }
+
+        IO.print("Informe o ID de registro do cliente: ");
+        int idCliente = Integer.parseInt(sc.nextLine().trim());
+
+        Cliente cliente = buscarClientePorId(clientes, idCliente).orElse(null);
+        if (cliente == null) {
+            IO.println("Cliente não encontrado!");
+            return;
+        }
+
+        exibirDadosCliente(cliente);
+        exibirBilhetesCliente(cliente);
+    }
+
+    private static void exibirDadosCliente(Cliente cliente) {
+        IO.println("ID: " + cliente.getId_registro());
+        IO.println("Nome: " + cliente.getNome() + " " + cliente.getSobrenome());
+        IO.println("Bilhetes comprados: " + cliente.getBilhetes().size());
+    }
+
+    private static void exibirBilhetesCliente(Cliente cliente) {
+        if (cliente.getBilhetes().isEmpty()) {
+            IO.println("Este cliente ainda não comprou bilhetes.");
+            return;
+        }
+        cliente.getBilhetes().stream()
+                .map(App::formatarBilhete)
+                .forEach(IO::println);
+        IO.println("Total gasto: R$ " + formatarValor(cliente.totalGasto()));
+    }
+
+    private static String formatarBilhete(Bilhete b) {
+        String linha = "Bilhete nº " + b.getNumero()
+                + " | " + b.getOrigem().getNomeCidade() + " -> " + b.getDestino().getNomeCidade()
+                + " | " + b.getVoos().size() + " voo(s)"
+                + " | Data: " + formatarData(b.getVoos().get(0).getData())
+                + " | R$ " + formatarValor(b.calcularValor());
+        return temDesconto(b) ? linha + " (desconto de " + percentualDesconto(b) + "%)" : linha;
+    }
+
+    public static void relatorioBilhetesPorOrigem(List<Cliente> clientes) {
+        IO.println("\n=== RELATÓRIO: BILHETES VENDIDOS POR ORIGEM ===");
+        List<Bilhete> bilhetes = listarBilhetesVendidos(clientes);
+        if (bilhetes.isEmpty()) {
+            IO.println("Nenhum bilhete vendido.");
+            return;
+        }
+
+        Arrays.stream(ECidade.values())
+                .map(origem -> formatarLinhaOrigem(origem, filtrarBilhetesPorOrigem(bilhetes, origem)))
+                .forEach(IO::println);
+        IO.println("Total: " + bilhetes.size() + " bilhete(s)");
+    }
+
+    private static List<Bilhete> filtrarBilhetesPorOrigem(List<Bilhete> bilhetes, ECidade origem) {
+        return bilhetes.stream()
+                .filter(b -> b.getOrigem() == origem)
+                .collect(Collectors.toList());
+    }
+
+    private static String formatarLinhaOrigem(ECidade origem, List<Bilhete> bilhetesDaOrigem) {
+        return origem.getNomeCidade() + ": " + bilhetesDaOrigem.size() + " bilhete(s)"
+                + " | R$ " + formatarValor(somarValores(bilhetesDaOrigem));
+    }
+
+    public static void relatorioTotalArrecadado(List<Cliente> clientes) {
+        IO.println("\n=== RELATÓRIO: TOTAL ARRECADADO E COMISSÃO ===");
+        List<Bilhete> bilhetes = listarBilhetesVendidos(clientes);
+        if (bilhetes.isEmpty()) {
+            IO.println("Nenhum bilhete vendido.");
+            return;
+        }
+
+        double totalArrecadado = somarValores(bilhetes);
+        IO.println("Bilhetes vendidos: " + bilhetes.size());
+        IO.println("Total arrecadado: R$ " + formatarValor(totalArrecadado));
+        IO.println("Comissão (" + Math.round(PERCENTUAL_COMISSAO * 100) + "%): R$ "
+                + formatarValor(calcularComissao(totalArrecadado)));
+    }
+
+    private static double calcularComissao(double totalArrecadado) {
+        return totalArrecadado * PERCENTUAL_COMISSAO;
+    }
+
+    private static List<Bilhete> listarBilhetesVendidos(List<Cliente> clientes) {
+        if (clientes == null) {
+            return List.of();
+        }
+        return clientes.stream()
+                .filter(c -> c != null)
+                .flatMap(c -> c.getBilhetes().stream())
+                .collect(Collectors.toList());
+    }
+
+    private static double somarValores(List<Bilhete> bilhetes) {
+        return bilhetes.stream()
+                .mapToDouble(Bilhete::calcularValor)
+                .sum();
+    }
+
+    private static String formatarValor(double valor) {
+        return String.format(LOCALE_BR, "%,.2f", valor);
+    }
+
+
     private static Rota selecionarRota(Scanner sc, List<Rota> rotas) {
-        System.out.println("Rotas disponíveis:");
+        IO.println("Rotas disponíveis:");
         exibirListaRotas(rotas);
 
-        System.out.print("Escolha o número da rota: ");
+        IO.print("Escolha o número da rota: ");
         int indiceRota = Integer.parseInt(sc.nextLine().trim()) - 1;
         if (indiceRota < 0 || indiceRota >= rotas.size()) {
-            System.out.println("Rota inválida!");
+            IO.println("Rota inválida!");
             return null;
         }
         return rotas.get(indiceRota);
@@ -427,7 +584,7 @@ public class App {
     private static void exibirListaRotas(List<Rota> rotas) {
         IntStream.range(0, rotas.size())
                 .mapToObj(i -> formatarRota(i + 1, rotas.get(i)))
-                .forEach(System.out::println);
+                .forEach(IO::println);
     }
 
     private static String formatarRota(int indice, Rota r) {
@@ -439,7 +596,7 @@ public class App {
     private static void exibirListaVoos(List<Voo> listaVoos) {
         IntStream.range(0, listaVoos.size())
                 .mapToObj(i -> formatarVoo(i + 1, listaVoos.get(i)))
-                .forEach(System.out::println);
+                .forEach(IO::println);
     }
 
     private static String formatarVoo(int indice, Voo v) {
@@ -447,7 +604,7 @@ public class App {
                 + " | " + v.getRota().getOrigem().getNomeCidade()
                 + " -> " + v.getRota().getDestino().getNomeCidade()
                 + " | Data: " + formatarData(v.getData())
-                + " | Preço: R$ " + String.format("%.2f", v.getPrecoBase())
+                + " | Preço: R$ " + formatarValor(v.getPrecoBase())
                 + " | Vagas: " + v.getVagasDisponiveis();
     }
 

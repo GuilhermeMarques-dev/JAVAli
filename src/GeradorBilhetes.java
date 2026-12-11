@@ -9,7 +9,7 @@ import java.util.Random;
 
 public class GeradorBilhetes {
     public static final int TOTAL_BILHETES = 1000;
-    private static final int MAX_TENTATIVAS = 50;
+    private static final int MAX_TENTATIVAS = TOTAL_BILHETES * 10;
 
     // {quantidade de voos, quantidade de bilhetes}: 50% com 1, 30% com 2, 10% com 3 e 10% com 4.
     private static final int[][] DISTRIBUICAO = {
@@ -41,18 +41,21 @@ public class GeradorBilhetes {
             throw new IllegalArgumentException("Nenhum voo disponível. Gere os voos antes dos bilhetes.");
         }
 
+        List<Integer> quantidades = montarQuantidades();
         List<Bilhete> bilhetes = new ArrayList<>();
+        int tentativas = 0;
 
-        for (int qtdVoos : montarQuantidades()) {
-            Bilhete bilhete = null;
-            for (int tentativa = 0; tentativa < MAX_TENTATIVAS && bilhete == null; tentativa++) {
-                bilhete = tentarGerarBilhete(voos, qtdVoos);
+        while (bilhetes.size() < TOTAL_BILHETES) {
+            if (tentativas++ >= MAX_TENTATIVAS) {
+                throw new IllegalStateException("Não foi possível gerar " + TOTAL_BILHETES
+                        + " bilhetes com os voos disponíveis (gerados: " + bilhetes.size() + ").");
             }
-            if (bilhete == null) {
-                throw new IllegalStateException(
-                        "Não foi possível gerar um bilhete com " + qtdVoos + " voo(s) com os voos disponíveis.");
+
+            int qtdVoos = quantidades.get(bilhetes.size());
+            Bilhete bilhete = tentarGerarBilhete(voos, qtdVoos);
+            if (bilhete != null) {
+                bilhetes.add(bilhete);
             }
-            bilhetes.add(bilhete);
         }
 
         return bilhetes;
