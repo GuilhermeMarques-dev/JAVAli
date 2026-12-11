@@ -3,6 +3,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -156,7 +157,10 @@ public class App {
                 case 7 -> relatorioTotalArrecadado(clientes);
                 case 8 -> alterarPerfilCliente(sc, clientes);
                 case 9 -> integrarGeradores(rotas, voos, clientes);
-                case 10, 11, 12, 13 -> IO.println("Relatório da Sprint Final (Aluno 3) ainda não integrado.");
+                case 10 -> relatorioTop5Clientes(clientes);
+                case 11 -> relatorioValorPorOrigem(sc, clientes);
+                case 12 -> relatorioBilhetesChegando(sc, clientes);
+                case 13 -> relatorioCompararDatas(sc, clientes);
                 case 0 -> IO.println("Encerrando o sistema. Até logo!");
                 default -> IO.println("Opção inválida. Tente novamente.");
             }
@@ -734,6 +738,126 @@ public class App {
 
     private static String formatarValor(double valor) {
         return String.format(LOCALE_BR, "%,.2f", valor);
+    }
+
+    /*
+    Aluno 3) Relatórios da Sprint Final
+    - Top 5 clientes com maior gasto
+    - Valor total dos bilhetes vendidos com uma cidade de origem escolhida
+    - Bilhetes chegando a uma cidade escolhida em uma data escolhida
+    - Data, entre duas escolhidas, com o maior valor vendido em bilhetes
+    Implementado por Guilherme Marques (Aluno 2) com auxílio de Inteligência Artificial:
+    Claude Code (Anthropic), modelo Claude Opus 5.5.
+    */
+
+    public static void relatorioTop5Clientes(List<Cliente> clientes) {
+        IO.println("\n=== RELATÓRIO: TOP 5 CLIENTES COM MAIOR GASTO ===");
+        List<Cliente> top5 = clientes.stream()
+                .sorted(Comparator.comparingDouble(Cliente::totalGasto).reversed())
+                .limit(5)
+                .toList();
+
+        if (top5.isEmpty()) {
+            IO.println("Nenhum cliente cadastrado.");
+            return;
+        }
+        IntStream.range(0, top5.size())
+                .mapToObj(i -> (i + 1) + "º - " + top5.get(i).getNome() + " " + top5.get(i).getSobrenome()
+                        + " (ID " + top5.get(i).getId_registro() + ")"
+                        + " | R$ " + formatarValor(top5.get(i).totalGasto()))
+                .forEach(IO::println);
+    }
+
+    public static void relatorioValorPorOrigem(Scanner sc, List<Cliente> clientes) {
+        IO.println("\n=== RELATÓRIO: VALOR TOTAL POR CIDADE DE ORIGEM ===");
+        ECidade origem = selecionarCidade(sc, "Escolha a cidade de origem: ");
+        if (origem == null) {
+            return;
+        }
+
+        List<Bilhete> daOrigem = filtrarBilhetesPorOrigem(listarBilhetesVendidos(clientes), origem);
+        IO.println(origem.getNomeCidade() + ": " + daOrigem.size() + " bilhete(s)"
+                + " | Valor total: R$ " + formatarValor(somarValores(daOrigem)));
+    }
+
+    public static void relatorioBilhetesChegando(Scanner sc, List<Cliente> clientes) {
+        IO.println("\n=== RELATÓRIO: BILHETES CHEGANDO EM UMA CIDADE E DATA ===");
+        ECidade destino = selecionarCidade(sc, "Escolha a cidade de destino: ");
+        if (destino == null) {
+            return;
+        }
+        LocalDate data = lerData(sc, "Data de chegada (dd/MM/yyyy): ");
+
+        List<Bilhete> chegando = listarBilhetesVendidos(clientes).stream()
+                .filter(b -> b.getDestino() == destino && dataChegada(b).equals(data))
+                .toList();
+
+        if (chegando.isEmpty()) {
+            IO.println("Nenhum bilhete chegando em " + destino.getNomeCidade() + " em " + formatarData(data) + ".");
+            return;
+        }
+        chegando.stream()
+                .map(App::formatarBilhete)
+                .forEach(IO::println);
+        IO.println("Total: " + chegando.size() + " bilhete(s)");
+    }
+
+    private static LocalDate dataChegada(Bilhete bilhete) {
+        List<Voo> voos = bilhete.getVoos();
+        return voos.get(voos.size() - 1).getData();
+    }
+
+    public static void relatorioCompararDatas(Scanner sc, List<Cliente> clientes) {
+        IO.println("\n=== RELATÓRIO: COMPARAR VALOR VENDIDO ENTRE DUAS DATAS ===");
+        LocalDate data1 = lerData(sc, "Primeira data (dd/MM/yyyy): ");
+        LocalDate data2 = lerData(sc, "Segunda data (dd/MM/yyyy): ");
+
+        List<Bilhete> bilhetes = listarBilhetesVendidos(clientes);
+        double valor1 = valorVendidoEm(bilhetes, data1);
+        double valor2 = valorVendidoEm(bilhetes, data2);
+
+        IO.println(formatarData(data1) + ": R$ " + formatarValor(valor1));
+        IO.println(formatarData(data2) + ": R$ " + formatarValor(valor2));
+
+        if (valor1 > valor2) {
+            IO.println("Maior valor vendido em " + formatarData(data1) + ".");
+        } else if (valor2 > valor1) {
+            IO.println("Maior valor vendido em " + formatarData(data2) + ".");
+        } else {
+            IO.println("As duas datas tiveram o mesmo valor vendido.");
+        }
+    }
+
+    private static double valorVendidoEm(List<Bilhete> bilhetes, LocalDate data) {
+        return somarValores(bilhetes.stream()
+                .filter(b -> b.getDataCompra().equals(data))
+                .toList());
+    }
+
+    private static ECidade selecionarCidade(Scanner sc, String rotulo) {
+        ECidade[] cidades = ECidade.values();
+        IntStream.range(0, cidades.length)
+                .mapToObj(i -> (i + 1) + " - " + cidades[i].getNomeCidade())
+                .forEach(IO::println);
+
+        IO.print(rotulo);
+        int indice = Integer.parseInt(sc.nextLine().trim()) - 1;
+        if (indice < 0 || indice >= cidades.length) {
+            IO.println("Cidade inválida!");
+            return null;
+        }
+        return cidades[indice];
+    }
+
+    private static LocalDate lerData(Scanner sc, String rotulo) {
+        while (true) {
+            IO.print(rotulo);
+            try {
+                return LocalDate.parse(sc.nextLine().trim(), FORMATADOR_DATA);
+            } catch (DateTimeParseException e) {
+                IO.println("Formato de data inválido! Use dd/MM/yyyy.");
+            }
+        }
     }
 
 
