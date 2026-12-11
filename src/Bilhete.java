@@ -68,7 +68,7 @@ public class Bilhete {
         }
 
         double restantes = soma - maior - segundo;
-        return maior * 0.60 + segundo * 0.40 + restantes * 0.10 * this.getDesconto();
+        return ((maior * 0.60) + (segundo * 0.40) + (restantes * 0.10)) * this.getDesconto();
     }
 
     public double getDesconto(){
@@ -76,10 +76,8 @@ public class Bilhete {
         long dias = ChronoUnit.DAYS.between(LocalDate.now(), this.voos.get(0).getData());
 
         if(dias >= 120){
-            System.out.println("8%");
             return 0.92;
         } else if(dias >= 90){
-            System.out.println("5%");
             return 0.95;
         }else{
             return desconto;
