@@ -14,6 +14,7 @@ public class App {
 
     private static final DateTimeFormatter FORMATADOR_DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final Locale LOCALE_BR = Locale.of("pt", "BR");
+    private static final int LIMITE_ROTAS_GERADOR = 25;
 
     /*
     Aluno 1)
@@ -35,6 +36,12 @@ public class App {
         IO.println("5 - Relatório: dados de um cliente");
         IO.println("6 - Relatório: bilhetes vendidos por origem");
         IO.println("7 - Relatório: total arrecadado e comissão");
+        IO.println("8 - Alterar perfil de cliente");
+        IO.println("9 - Gerar dados simulados (voos e bilhetes)");
+        IO.println("10 - Relatório: top 5 clientes com maior gasto");
+        IO.println("11 - Relatório: valor total de bilhetes por cidade de origem");
+        IO.println("12 - Relatório: bilhetes chegando em uma cidade e data");
+        IO.println("13 - Relatório: comparar valor vendido entre duas datas");
         IO.println("0 - Sair");
         IO.print("Escolha uma opção: ");
     }
@@ -147,6 +154,9 @@ public class App {
                 case 5 -> relatorioCliente(sc, clientes);
                 case 6 -> relatorioBilhetesPorOrigem(clientes);
                 case 7 -> relatorioTotalArrecadado(clientes);
+                case 8 -> alterarPerfilCliente(sc, clientes);
+                case 9 -> integrarGeradores(rotas, voos, clientes);
+                case 10, 11, 12, 13 -> IO.println("Relatório da Sprint Final (Aluno 3) ainda não integrado.");
                 case 0 -> IO.println("Encerrando o sistema. Até logo!");
                 default -> IO.println("Opção inválida. Tente novamente.");
             }
@@ -165,10 +175,12 @@ public class App {
     public static void cadastrarCliente(Scanner sc, List<Cliente> clientes) {
         String nome = lerApenasTexto(sc, "Nome: ");
         String sobrenome = lerApenasTexto(sc, "Sobrenome: ");
+        IPerfil perfil = selecionarPerfil(sc);
 
-        Cliente novo = new Cliente(nome, sobrenome);
+        Cliente novo = new Cliente(nome, sobrenome, perfil);
         clientes.add(novo);
-        IO.println("Cliente cadastrado. ID de registro: " + novo.getId_registro());
+        IO.println("Cliente cadastrado. ID de registro: " + novo.getId_registro()
+                + " | Perfil: " + formatarNomePerfil(perfil));
     }
 
     private static String lerApenasTexto(Scanner sc, String rotulo) {
@@ -194,7 +206,11 @@ public class App {
     }
 
     public static Bilhete gerarBilhete(Cliente cliente, List<Voo> voos) {
-        Bilhete novo = new Bilhete(cliente);
+        return gerarBilhete(cliente, voos, TipoBilhete.REGULAR);
+    }
+
+    public static Bilhete gerarBilhete(Cliente cliente, List<Voo> voos, TipoBilhete tipo) {
+        Bilhete novo = new Bilhete(cliente, tipo);
 
         if (voos != null) {
             voos.forEach(novo::adicionarVoo);
@@ -208,7 +224,152 @@ public class App {
     - Cadastrar voos
     - Comprar bilhete
     - Procurar voos compatíveis a partir da segunda iteração da criação do bilhete
+    - Mudanças no App para perfis de cliente, tipos de bilhete e integração de geradores
     */
+
+    public static Optional<IPerfil> criarPerfilPorOpcao(int opcao) {
+        return switch (opcao) {
+            case 1 -> Optional.of(new ClienteRegular());
+            case 2 -> Optional.of(new Funcionario());
+            case 3 -> Optional.of(new Parente());
+            default -> Optional.empty();
+        };
+    }
+
+    private static IPerfil selecionarPerfil(Scanner sc) {
+        while (true) {
+            IO.println("Escolha o perfil do cliente:");
+            IO.println("1 - Cliente Regular (13% de desconto a cada 5º bilhete)");
+            IO.println("2 - Funcionário (90% de desconto em qualquer bilhete)");
+            IO.println("3 - Parente de primeiro grau (75% de desconto em até 2 bilhetes/ano)");
+            IO.print("Opção de perfil: ");
+
+            int opcao = lerOpcaoInteira(sc);
+            Optional<IPerfil> perfil = criarPerfilPorOpcao(opcao);
+            if (perfil.isPresent()) {
+                return perfil.get();
+            }
+            IO.println("Perfil inválido! Escolha 1, 2 ou 3.");
+        }
+    }
+
+    public static void alterarPerfilCliente(Scanner sc, List<Cliente> clientes) {
+        if (clientes == null || clientes.isEmpty()) {
+            IO.println("Nenhum cliente cadastrado.");
+            return;
+        }
+
+        IO.println("\n=== ALTERAR PERFIL DE CLIENTE ===");
+        IO.print("Informe o ID de registro do cliente: ");
+        int idCliente = Integer.parseInt(sc.nextLine().trim());
+
+        Cliente cliente = buscarClientePorId(clientes, idCliente).orElse(null);
+        if (cliente == null) {
+            IO.println("Cliente não encontrado!");
+            return;
+        }
+
+        IPerfil novoPerfil = selecionarPerfil(sc);
+        cliente.setPerfil(novoPerfil);
+        IO.println("Perfil do cliente " + cliente.getNome() + " " + cliente.getSobrenome()
+                + " atualizado para: " + formatarNomePerfil(novoPerfil));
+    }
+
+    private static String formatarNomePerfil(IPerfil perfil) {
+        return (perfil != null) ? perfil.getClass().getSimpleName() : "Sem perfil";
+    }
+
+    public static Optional<TipoBilhete> obterTipoBilhetePorOpcao(int opcao) {
+        return switch (opcao) {
+            case 1 -> Optional.of(TipoBilhete.REGULAR);
+            case 2 -> Optional.of(TipoBilhete.PROMO);
+            default -> Optional.empty();
+        };
+    }
+
+    private static TipoBilhete selecionarTipoBilhete(Scanner sc) {
+        while (true) {
+            IO.println("Escolha o tipo de bilhete:");
+            IO.println("1 - Regular (sem limite de voos)");
+            IO.println("2 - Promocional (20% de desconto, máximo de " + Bilhete.MAX_VOOS_PROMO + " voos)");
+            IO.print("Opção de bilhete: ");
+
+            int opcao = lerOpcaoInteira(sc);
+            Optional<TipoBilhete> tipo = obterTipoBilhetePorOpcao(opcao);
+            if (tipo.isPresent()) {
+                return tipo.get();
+            }
+            IO.println("Tipo de bilhete inválido! Escolha 1 ou 2.");
+        }
+    }
+
+    public static List<Voo> gerarVoosSimulados(List<Rota> rotas, List<Voo> voos, LocalDate dataInicial) {
+        return gerarVoosSimulados(rotas, voos, dataInicial, new GeradorVoos());
+    }
+
+    public static List<Voo> gerarVoosSimulados(
+            List<Rota> rotas, List<Voo> voos, LocalDate dataInicial, GeradorVoos geradorVoos) {
+        if (rotas == null || rotas.isEmpty()) {
+            IO.println("Nenhuma rota disponível para gerar voos.");
+            return List.of();
+        }
+        if (voos == null || dataInicial == null || geradorVoos == null) {
+            throw new IllegalArgumentException("Parâmetros inválidos para geração de voos.");
+        }
+
+        List<Rota> rotasSelecionadas = rotas.stream()
+                .limit(LIMITE_ROTAS_GERADOR)
+                .collect(Collectors.toList());
+
+        List<Voo> gerados = geradorVoos.gerar(rotasSelecionadas, dataInicial);
+        voos.addAll(gerados);
+        return gerados;
+    }
+
+    public static List<Bilhete> gerarBilhetesSimulados(List<Voo> voos, List<Cliente> clientes) {
+        return gerarBilhetesSimulados(voos, clientes, new GeradorBilhetes());
+    }
+
+    public static List<Bilhete> gerarBilhetesSimulados(
+            List<Voo> voos, List<Cliente> clientes, GeradorBilhetes geradorBilhetes) {
+        if (voos == null || voos.isEmpty()) {
+            IO.println("Nenhum voo disponível para gerar bilhetes.");
+            return List.of();
+        }
+        if (clientes == null || geradorBilhetes == null) {
+            throw new IllegalArgumentException("Parâmetros inválidos para geração de bilhetes.");
+        }
+
+        List<Bilhete> bilhetesGerados = geradorBilhetes.gerar(voos);
+        bilhetesGerados.stream()
+                .map(Bilhete::getCliente)
+                .filter(c -> c != null && !clientes.contains(c))
+                .forEach(clientes::add);
+
+        return bilhetesGerados;
+    }
+
+    public static List<Bilhete> integrarGeradores(List<Rota> rotas, List<Voo> voos, List<Cliente> clientes) {
+        return integrarGeradores(rotas, voos, clientes, LocalDate.now(), new GeradorVoos(), new GeradorBilhetes());
+    }
+
+    public static List<Bilhete> integrarGeradores(
+            List<Rota> rotas,
+            List<Voo> voos,
+            List<Cliente> clientes,
+            LocalDate dataInicial,
+            GeradorVoos geradorVoos,
+            GeradorBilhetes geradorBilhetes) {
+        List<Voo> voosGerados = gerarVoosSimulados(rotas, voos, dataInicial, geradorVoos);
+        List<Bilhete> bilhetesGerados = gerarBilhetesSimulados(voos, clientes, geradorBilhetes);
+
+        IO.println("\n=== DADOS SIMULADOS GERADOS ===");
+        IO.println("Voos gerados: " + voosGerados.size());
+        IO.println("Bilhetes gerados: " + bilhetesGerados.size());
+        IO.println("Total de clientes cadastrados: " + clientes.size());
+
+        return bilhetesGerados;
+    }
 
     public static List<Voo> procurarVoosCompativeis(List<Voo> voos, ECidade cidadeAtual, LocalDate dataAtual) {
         if (voos == null || cidadeAtual == null || dataAtual == null) {
@@ -318,7 +479,8 @@ public class App {
             return;
         }
 
-        Bilhete bilhete = new Bilhete(clienteEscolhido);
+        TipoBilhete tipoBilhete = selecionarTipoBilhete(sc);
+        Bilhete bilhete = new Bilhete(clienteEscolhido, tipoBilhete);
         adicionarVoosAoBilhete(sc, bilhete, voos, voosDoTrecho);
 
         if (bilhete.getOrigem() != null) {
@@ -359,6 +521,11 @@ public class App {
 
             if (tentarAdicionarVoo(bilhete, vooEscolhido)) {
                 ultimoVoo = vooEscolhido;
+                if (bilhete.atingiuLimiteVoos()) {
+                    IO.println("Limite máximo de " + Bilhete.MAX_VOOS_PROMO
+                            + " voos atingido para bilhete promocional.");
+                    break;
+                }
             }
 
             if (!desejaAdicionarConexao(sc)) {
@@ -433,7 +600,9 @@ public class App {
     private static void exibirResumoCompra(Cliente cliente, Bilhete bilhete) {
         IO.println("\nCompra concluída com sucesso!");
         IO.println("Bilhete nº: " + bilhete.getNumero());
-        IO.println("Cliente: " + cliente.getNome() + " " + cliente.getSobrenome());
+        IO.println("Tipo: " + bilhete.getTipo().getDescricao());
+        IO.println("Cliente: " + cliente.getNome() + " " + cliente.getSobrenome()
+                + " (" + formatarNomePerfil(cliente.getPerfil()) + ")");
         if (temDesconto(bilhete)) {
             IO.println("Desconto de " + percentualDesconto(bilhete) + "% aplicado pela compra antecipada.");
         }
