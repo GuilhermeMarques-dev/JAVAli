@@ -8,16 +8,23 @@ public class Cliente {
     private String sobrenome;
     private int id_registro;
     private List<Bilhete> bilhetes;
+    private IPerfil perfil;
 
     public Cliente() {
         this.bilhetes = new ArrayList<>();
+        this.perfil = new ClienteRegular();
     }
 
     public Cliente(String nome, String sobrenome) {
+        this(nome, sobrenome, new ClienteRegular());
+    }
+
+    public Cliente(String nome, String sobrenome, IPerfil perfil) {
         this.nome = nome;
         this.sobrenome = sobrenome;
         this.id_registro = proximoIdRegistro++;
         this.bilhetes = new ArrayList<>();
+        setPerfil(perfil);
     }
 
     public Cliente(String nome, String sobrenome, int id_registro) {
@@ -25,6 +32,7 @@ public class Cliente {
         this.sobrenome = sobrenome;
         this.id_registro = id_registro;
         this.bilhetes = new ArrayList<>();
+        this.perfil = new ClienteRegular();
         if (id_registro >= proximoIdRegistro) {
             proximoIdRegistro = id_registro + 1;
         }
@@ -44,6 +52,14 @@ public class Cliente {
 
     public List<Bilhete> getBilhetes() {
         return bilhetes;
+    }
+
+    public IPerfil getPerfil() {
+        return perfil;
+    }
+
+    public void setPerfil(IPerfil perfil) {
+        this.perfil = (perfil != null) ? perfil : new ClienteRegular();
     }
 
     public void comprarBilhete(Bilhete bilhete) {
